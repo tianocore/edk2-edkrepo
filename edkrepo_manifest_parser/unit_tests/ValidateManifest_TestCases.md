@@ -28,6 +28,16 @@ Tests `validate_parsing` which attempts to parse the manifest XML file and retur
 - **Description**: When `ManifestXml` raises an exception.
 - **Expected Outcome**: Returns `("PARSING", False, <exception>)` and `_manifest_xmldata` is set to `None`.
 
+#### 3. Overridden Factory Hook Is Used and Its Result Kept
+- **Test Name**: `test_validate_parsing_uses_overridden_make_manifest_xml`
+- **Description**: A subclass of `ValidateManifest` overrides `_make_manifest_xml` to return a custom object.
+- **Expected Outcome**: Returns `("PARSING", True, None)`, `_manifest_xmldata` is the custom object, and the override is called once with the manifest path.
+
+#### 4. Overridden Factory Hook Raises — Exception Reported
+- **Test Name**: `test_validate_parsing_reports_exception_from_overridden_make_manifest_xml`
+- **Description**: A subclass of `ValidateManifest` overrides `_make_manifest_xml` to raise an exception.
+- **Expected Outcome**: Returns `("PARSING", False, <exception>)` with the original exception and `_manifest_xmldata` is set to `None`.
+
 ### TestValidateCodename
 Tests `validate_codename` which verifies the manifest codename matches the expected project name and returns a `(type, status, message)` result tuple.
 
@@ -146,6 +156,14 @@ Tests `validate_manifestfiles` which validates every manifest file in a provided
 - **Test Name**: `test_validate_manifestfiles_multiple_manifests_calls_helper_for_each`
 - **Description**: Called with a list containing two manifest filepaths.
 - **Expected Outcome**: Returns a dict with two entries; `_collect_file_validation_results` is called once per filepath with the correct argument.
+
+### TestTryParseManifestXmlLegacyFunction
+Tests the module-level `_try_parse_manifest_xml`, kept for backward compatibility and forwarding to `ValidateManifest._try_parse_manifest_xml`.
+
+#### 1. Module-Level Function Delegates to Method
+- **Test Name**: `test_module_level_try_parse_manifest_xml_delegates_to_method`
+- **Description**: The module-level `_try_parse_manifest_xml` is called with a manifest path while `ValidateManifest._try_parse_manifest_xml` is mocked.
+- **Expected Outcome**: The method is called once with the same path and its return value is returned.
 
 ### TestValidateManifestRepo
 Tests `validate_manifestrepo` which validates all manifest files referenced by `CiIndex.xml`.
