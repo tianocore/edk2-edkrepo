@@ -3,7 +3,7 @@
 ## @file
 # submodule.py
 #
-# Copyright (c) 2021, Intel Corporation. All rights reserved.<BR>
+# Copyright (c) 2021 - 2026, Intel Corporation. All rights reserved.<BR>
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 #
 import argparse
@@ -14,6 +14,8 @@ import traceback
 
 from edkrepo_manifest_parser.edk_manifest import ManifestXml
 import edkrepo.common.ui_functions as ui_functions
+from edkrepo.common.git_retry import GIT_RETRY_COUNT, GIT_RETRY_DELAY_SECONDS, GIT_RETRY_ERROR_LINES
+from edkrepo.common.git_retry import git_command_error_output, retry_git_operation
 import project_utils.project_utils_strings as strings
 import project_utils.arguments.submodule_args as arguments
 
@@ -61,6 +63,18 @@ def _deinit(repo, submodules=None, verbose=False):
     return
 
 
+def _update_with_retry(repo, cmd, verbose=False):
+    def report_retry(error_output, attempt):
+        error_lines = error_output.splitlines()
+        ui_functions.print_info_msg('\n'.join(error_lines if verbose else error_lines[-GIT_RETRY_ERROR_LINES:]),
+                                    header=False)
+        ui_functions.print_info_msg(strings.SUBMOD_UPDATE_RETRY.format(
+            GIT_RETRY_DELAY_SECONDS, attempt, GIT_RETRY_COUNT), header=False)
+
+    return retry_git_operation(lambda: repo.git.execute(cmd, with_extended_output=True, with_stdout=True),
+                               report_retry, git.GitCommandError, git_command_error_output)
+
+
 def _update(repo, submodules=None, verbose=False, recursive=False):
     """
     Performs the update of submodules.  This includes the sync and update operations.
@@ -95,7 +109,7 @@ def _update(repo, submodules=None, verbose=False, recursive=False):
             cmd.append('--recursive')
         if submodule_filter != None:
             cmd.append(submodule_filter)
-        output_data = repo.git.execute(cmd, with_extended_output=True, with_stdout=True)
+        output_data = _update_with_retry(repo, cmd, verbose)
         ui_functions.display_git_output(output_data, verbose)
     else:
         for sub in submodules:
@@ -115,7 +129,7 @@ def _update(repo, submodules=None, verbose=False, recursive=False):
             cmd.extend(['--', sub.path])
             if submodule_filter != None:
                 cmd.append(submodule_filter)
-            output_data = repo.git.execute(cmd, with_extended_output=True, with_stdout=True)
+            output_data = _update_with_retry(repo, cmd, verbose)
             ui_functions.display_git_output(output_data, verbose)
     return
 

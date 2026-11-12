@@ -3,7 +3,7 @@
 ## @file
 # humble.py
 #
-# Copyright (c) 2020, Intel Corporation. All rights reserved.<BR>
+# Copyright (c) 2020 - 2026, Intel Corporation. All rights reserved.<BR>
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 #
 
@@ -15,6 +15,7 @@ SUBMOD_DEINIT = 'Deinitializing submodules'
 SUBMOD_DEINIT_FULL = 'Deinitializing all submodules'
 SUBMOD_INIT_UPDATE = 'Initializing/Updating submodules'
 SUBMOD_INIT_FULL = 'Initializing/Updating all submodules (recursive)'
+SUBMOD_UPDATE_RETRY = 'Submodule update failed. Retrying in {} seconds (attempt {}/{}).'
 
 # Verbose messages
 SUBMOD_INIT_PATH = 'Submodule init: {}'
