@@ -29,6 +29,8 @@ import edkrepo.common.progress_handler as progress_handler
 import edkrepo.common.humble as humble
 import edkrepo.common.pathfix as pathfix
 import edkrepo.common.git_version as git_version
+from edkrepo.common.git_retry import GIT_RETRY_COUNT, GIT_RETRY_DELAY_SECONDS
+from edkrepo.common.git_retry import retry_git_operation, run_with_live_output, summarize_git_output
 import edkrepo.common.repo_case_conflict_solver as repo_case_conflict_solver
 import project_utils.sparse as sparse
 import edkrepo.config.config_factory as config_factory
@@ -66,10 +68,32 @@ def clone_single_repository(manifest, repo_to_clone, workspace_dir, global_manif
 
     reference_path = reference_path_map.get(repo_to_clone.remote_url.lower()) if reference_path_map else None
     clone_cmd = clone_utils.generate_clone_cmd(repo_to_clone, workspace_dir, args, reference_path=reference_path, dissociate=dissociate)
-    clone_cmd_output = subprocess.run(clone_cmd, stdout=subprocess.PIPE, universal_newlines=True, shell=True)
-    if not os.path.isdir(os.path.join(workspace_dir, repo_to_clone.root)):
-        raise edkrepo_exception.EdkrepoNotFoundException(humble.CLONE_FAIL.format(repo_to_clone.root, clone_cmd_output))
-    repo = Repo(os.path.join(workspace_dir, repo_to_clone.root))
+    local_repo_path = os.path.join(workspace_dir, repo_to_clone.root)
+
+    def clone():
+        returncode, output = run_with_live_output(clone_cmd)
+        if returncode != 0:
+            raise subprocess.CalledProcessError(returncode, clone_cmd, output=output)
+        return output
+
+    def destination_is_clean():
+        return not (os.path.lexists(local_repo_path) and
+                    (not os.path.isdir(local_repo_path) or os.listdir(local_repo_path)))
+
+    def report_retry(error_output, attempt):
+        ui_functions.print_info_msg(humble.CLONE_RETRY.format(
+            repo_to_clone.root, GIT_RETRY_DELAY_SECONDS, attempt, GIT_RETRY_COUNT), header=False)
+
+    try:
+        clone_output = retry_git_operation(clone, report_retry, subprocess.CalledProcessError,
+                                           lambda error: error.output, can_retry=destination_is_clean)
+    except subprocess.CalledProcessError as error:
+        raise edkrepo_exception.EdkrepoNotFoundException(
+            humble.CLONE_FAIL.format(repo_to_clone.root, summarize_git_output(error.output)))
+    if not os.path.isdir(local_repo_path):
+        raise edkrepo_exception.EdkrepoNotFoundException(
+            humble.CLONE_FAIL.format(repo_to_clone.root, summarize_git_output(clone_output)))
+    repo = Repo(local_repo_path)
 
     if repo_to_clone.patch_set:
         create_local_branch(repo_to_clone.patch_set, patchset, global_manifest_path, manifest, repo)
