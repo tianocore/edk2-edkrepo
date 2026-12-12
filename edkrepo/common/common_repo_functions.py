@@ -27,9 +27,9 @@ import edkrepo.common.clone_utilities as clone_utils
 import edkrepo.common.edkrepo_exception as edkrepo_exception
 import edkrepo.common.progress_handler as progress_handler
 import edkrepo.common.humble as humble
+from edkrepo.common.remote_ref_recovery import fetch_from_remote
 import edkrepo.common.pathfix as pathfix
 import edkrepo.common.git_version as git_version
-import edkrepo.common.repo_case_conflict_solver as repo_case_conflict_solver
 import project_utils.sparse as sparse
 import edkrepo.config.config_factory as config_factory
 import edkrepo.config.tool_config as tool_config
@@ -985,7 +985,7 @@ def apply_patchset_operations(repo, operations_list, global_manifest_path, remot
                             except :
                                 raise edkrepo_exception.EdkrepoRemoteAddException(humble.REMOTE_CREATION_FAILED.format(operation.source_remote))
                             try:
-                                repo.git.execute(['git', 'fetch', operation.source_remote, operation.source_branch])
+                                fetch_from_remote(repo, repo.remotes[operation.source_remote], operation.source_branch)
                             except:
                                 try:
                                     repo.git.execute(['git', 'remote', 'remove', operation.source_remote])
@@ -1049,80 +1049,6 @@ def get_commits_ahead(repo, rev1, rev2):
         "{}..{}".format(
             rev1,
             rev2))
-
-def _is_case_insensitive_fs():
-    """Returns True on filesystems that are case-insensitive by default (Windows, macOS)."""
-    return os.name == 'nt' or sys.platform == 'darwin'
-
-def _get_fetch_error_output(e):
-    return (e.stdout or '') + (e.stderr or '')
-
-def _fetch_error_needs_prune(e):
-    combined = _get_fetch_error_output(e)
-    return ('error: some local refs could not be updated' in combined or
-            'error: cannot lock ref' in combined or
-            'unable to update local ref' in combined or
-            'unable to resolve reference' in combined or
-            'cannot update the ref' in combined)
-
-def _fetch_error_needs_repack(e):
-    combined = _get_fetch_error_output(e)
-    return 'incorrect old value provided' in combined
-
-def fetch_from_remote(repo, remote, *args, _repack_attempted=False, _prune_attempted=False, **kwargs):
-    """
-    Fetch from a remote, automatically pruning stale remote-tracking refs on failure.
-
-    On case-insensitive filesystems, if the prune itself fails due to
-    case-conflicting ref names in the local .git directory,
-    scrub_repo_case_conflicts() is called before retrying the prune.
-
-    Args:
-        repo:     GitPython Repo object
-        remote:   GitPython Remote object (e.g. repo.remotes.origin)
-        *args:    Optional refspec arguments forwarded to remote.fetch()
-        **kwargs: Optional keyword arguments forwarded to remote.fetch() (e.g. progress=)
-    """
-    try:
-        return remote.fetch(*args, **kwargs)
-    except git.GitCommandError as fetch_error:
-        if _fetch_error_needs_repack(fetch_error):
-            if _repack_attempted:
-                raise
-            # Refs exist in both loose and packed forms with conflicting values.
-            # Pack all refs to consolidate them, then retry via a recursive call
-            # so that a potential subsequent prune error is also handled
-            # automatically.
-            ui_functions.print_info_msg(humble.AUTOMATIC_REFS_REPACK, header=False)
-            # Give the OS time to release file handles Git has open
-            time.sleep(1.0)
-            repo.git.pack_refs('--all')
-            time.sleep(1.0)
-            return fetch_from_remote(repo, remote, *args, _repack_attempted=True, _prune_attempted=_prune_attempted, **kwargs)
-        elif _fetch_error_needs_prune(fetch_error):
-            if _prune_attempted:
-                raise
-            ui_functions.print_info_msg(humble.AUTOMATIC_REMOTE_PRUNE, header=False)
-            # Give the OS time to release file handles Git has open
-            time.sleep(1.0)
-            try:
-                repo.git.remote('prune', remote.name)
-            except git.GitCommandError:
-                if _is_case_insensitive_fs():
-                    time.sleep(1.0)
-                    repo_case_conflict_solver.scrub_repo_case_conflicts(repo, verbose=True)
-                    time.sleep(1.0)
-                    ui_functions.print_info_msg(humble.AUTOMATIC_REMOTE_PRUNE, header=False)
-                    repo.git.remote('prune', remote.name)
-                else:
-                    raise
-            time.sleep(1.0)
-            if _is_case_insensitive_fs():
-                repo_case_conflict_solver.scrub_stale_remote_reflogs(repo, verbose=True)
-                time.sleep(1.0)
-            return fetch_from_remote(repo, remote, *args, _repack_attempted=_repack_attempted, _prune_attempted=True, **kwargs)
-        else:
-            raise
 
 def get_proxy_str():
     proxy_out = subprocess.run('git config --global --get-urlmatch http https://github.com',
