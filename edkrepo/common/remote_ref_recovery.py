@@ -36,7 +36,11 @@ def _fetch_error_needs_repack(e):
     combined = _get_fetch_error_output(e)
     return 'incorrect old value provided' in combined
 
-def _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=False, _prune_attempted=False):
+def _fetch_error_needs_retry(e):
+    # Server-side race: a ref moved or a replica lagged between the ref listing and the fetch.
+    return 'not our ref' in _get_fetch_error_output(e)
+
+def _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=False, _prune_attempted=False, _retry_attempted=False):
     """
     Run a callable that fetches/pulls from a remote, automatically
     pruning stale remote-tracking refs on failure.
@@ -65,7 +69,13 @@ def _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=Fal
             time.sleep(1.0)
             repo.git.pack_refs('--all')
             time.sleep(1.0)
-            return _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=True, _prune_attempted=_prune_attempted)
+            return _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=True, _prune_attempted=_prune_attempted, _retry_attempted=_retry_attempted)
+        elif _fetch_error_needs_retry(fetch_error):
+            if _retry_attempted:
+                raise
+            ui_functions.print_info_msg(humble.AUTOMATIC_FETCH_RETRY, header=False)
+            time.sleep(2.0)
+            return _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=_repack_attempted, _prune_attempted=_prune_attempted, _retry_attempted=True)
         elif _fetch_error_needs_prune(fetch_error):
             if _prune_attempted:
                 raise
@@ -87,7 +97,7 @@ def _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=Fal
             if _is_case_insensitive_fs():
                 repo_case_conflict_solver.scrub_stale_remote_reflogs(repo, verbose=True)
                 time.sleep(1.0)
-            return _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=_repack_attempted, _prune_attempted=True)
+            return _run_with_remote_ref_recovery(repo, remote, operation, _repack_attempted=_repack_attempted, _prune_attempted=True, _retry_attempted=_retry_attempted)
         else:
             raise
 

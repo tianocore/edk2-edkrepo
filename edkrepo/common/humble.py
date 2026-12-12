@@ -47,6 +47,7 @@ SPARSE_RESET = 'Resetting sparse checkout state...'
 # Remote fetch/prune messages
 AUTOMATIC_REMOTE_PRUNE = 'Performing automatic remote prune...'
 AUTOMATIC_REFS_REPACK = 'Performing automatic refs repack to fix duplicate ref entries...'
+AUTOMATIC_FETCH_RETRY = 'The remote rejected a ref it had just advertised. Retrying the fetch...'
 
 # Case conflict scrubbing messages
 CASE_CONFLICT_SCRUB = 'Scrubbing case-conflicting remote refs...'
