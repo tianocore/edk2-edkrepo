@@ -769,15 +769,15 @@ class ManifestXml(BaseXmlHelper):
         list(config_root)[-1].tail = '\n  '
         hook_root.text = '\n    '
         hook_root.tail = '\n\n  '
-        if submodule_alt_url_root is not None:
+        if submodule_alt_url_root is not None and len(submodule_alt_url_root) > 0:
             submodule_alt_url_root.text = '\n    '
             submodule_alt_url_root.tail = '\n\n  '
             list(submodule_alt_url_root)[-1].tail = '\n  '
-        if selective_submodules_root is not None:
+        if selective_submodules_root is not None and len(selective_submodules_root) > 0:
             selective_submodules_root.text = '\n    '
             selective_submodules_root.tail = '\n\n  '
             list(selective_submodules_root)[-1].tail = '\n  '
-        if patch_sets is not None:
+        if patch_sets is not None and len(patch_sets) > 0:
             patch_sets.text = '\n    '
             patch_sets.tail = '\n\n  '
             list(patch_sets)[-1].tail = '\n  '
