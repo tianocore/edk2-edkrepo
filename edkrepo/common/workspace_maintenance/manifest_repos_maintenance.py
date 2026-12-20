@@ -3,7 +3,7 @@
 ## @file
 # manifest_repos_maintenance.py
 #
-# Copyright (c) 2017 - 2021, Intel Corporation. All rights reserved.<BR>
+# Copyright (c) 2017 - 2026, Intel Corporation. All rights reserved.<BR>
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 #
 
@@ -21,7 +21,9 @@ from edkrepo.common.edkrepo_exception import EdkrepoUncommitedChangesException, 
 from edkrepo.common.edkrepo_exception import EdkrepoManifestNotFoundException, EdkrepoManifestRepoNotFoundException
 from edkrepo.common.pathfix import expanduser
 from edkrepo.common.progress_handler import GitProgressHandler
+from edkrepo.common.remote_ref_recovery import pull_from_remote
 import edkrepo.common.workspace_maintenance.humble.manifest_repos_maintenance_humble as humble
+from edkrepo.common.workspace_maintenance.manifest_repo_list import list_available_manifest_repos
 from edkrepo.common.workspace_maintenance.workspace_maintenance import generate_name_for_obsolete_backup
 from edkrepo.common.workspace_maintenance.workspace_maintenance import case_insensitive_single_match
 from edkrepo_manifest_parser.edk_manifest import CiIndexXml, ManifestXml
@@ -52,7 +54,7 @@ def pull_single_manifest_repo(url, branch, local_path, reset_hard=False):
                 print(humble.SINGLE_MAN_REPO_NOT_CFG_BRANCH.format(repo.active_branch.name, local_path))
                 print(humble.SINGLE_MAN_REPO_CHECKOUT_CFG_BRANCH.format(branch))
                 repo.git.checkout(branch)
-            repo.remotes.origin.pull()
+            pull_from_remote(repo, repo.remotes.origin)
         # If the URL specified for this manifest repo has moved back up the existing
         # local copy and clone the new repository
         else:
@@ -101,61 +103,6 @@ def pull_all_manifest_repos(edkrepo_cfg, edkrepo_user_cfg, reset_hard=False):
                                   edkrepo_user_cfg.get_manifest_repo_branch(repo),
                                   edkrepo_user_cfg.get_manifest_repo_local_path(repo),
                                   reset_hard)
-
-
-def detect_manifest_repo_conflicts_duplicates(edkrepo_cfg, edkrepo_user_cfg):
-    '''
-    Determines whether there is are conflicting or duplicated manifest
-    repositories listed in the edkrepo.cfg and the edkrepo_user.cfg.
-    '''
-    conflicts = []
-    duplicates = []
-    if not edkrepo_user_cfg.manifest_repo_list:
-        return conflicts, duplicates
-    else:
-        config_repos = set(edkrepo_cfg.manifest_repo_list)
-        user_cfg_repos = set(edkrepo_user_cfg.manifest_repo_list)
-    if config_repos.isdisjoint(user_cfg_repos):
-        return conflicts, duplicates
-    else:
-        for repo in config_repos.intersection(user_cfg_repos):
-            if edkrepo_cfg.get_manifest_repo_url(repo) != edkrepo_user_cfg.get_manifest_repo_url(repo):
-                conflicts.append(repo)
-            elif edkrepo_cfg.get_manifest_repo_branch(repo) != edkrepo_user_cfg.get_manifest_repo_branch(repo):
-                conflicts.append(repo)
-            elif edkrepo_cfg.get_manifest_repo_local_path(repo) != edkrepo_user_cfg.get_manifest_repo_local_path(repo):
-                conflicts.append(repo)
-            else:
-                duplicates.append(repo)
-    return conflicts, duplicates
-
-def list_available_manifest_repos(edkrepo_cfg, edkrepo_user_cfg):
-    '''
-    Checks for conflicts/duplicates within all manifest repositories defined in
-    both the edkrepo.cfg and the edkrepo_user.cfg and resturns a list of available
-    manifest_repos for each and a list of conflicting manifest repository entries.
-    '''
-    cfg_man_repos = []
-    user_cfg_man_repos = []
-    conflicts, duplicates = detect_manifest_repo_conflicts_duplicates(edkrepo_cfg, edkrepo_user_cfg)
-    if not conflicts and not duplicates:
-        cfg_man_repos.extend(edkrepo_cfg.manifest_repo_list)
-        user_cfg_man_repos.extend(edkrepo_user_cfg.manifest_repo_list)
-    elif conflicts:
-        for conflict in conflicts:
-            # In the case of a conflict do not pull conflicting repo
-            cfg_man_repos.extend(edkrepo_cfg.manifest_repo_list)
-            cfg_man_repos.remove(conflict)
-            user_cfg_man_repos.extend(edkrepo_user_cfg.manifest_repo_list)
-            user_cfg_man_repos.remove(conflict)
-    elif duplicates:
-        for duplicate in duplicates:
-            # the duplicate needs to be ignored in on of the repo lists so it is
-            # not cloned/pulled twice
-            cfg_man_repos.extend(edkrepo_cfg.manifest_repo_list)
-            user_cfg_man_repos.extend(edkrepo_user_cfg.manifest_repo_list)
-            user_cfg_man_repos.remove(duplicate)
-    return cfg_man_repos, user_cfg_man_repos, conflicts
 
 
 def find_project_in_single_index (project, index_file, manifest_dir):

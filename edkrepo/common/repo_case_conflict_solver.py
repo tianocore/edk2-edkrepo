@@ -17,7 +17,7 @@ from edkrepo.common.humble import CASE_CONFLICT_NONE, CASE_CONFLICT_DELETED
 from edkrepo.common.humble import CASE_CONFLICT_DELETING_REF, CASE_CONFLICT_DELETE_FAILED
 from edkrepo.common.humble import STALE_REFLOG_SCRUB, STALE_REFLOG_DELETING_FILE, STALE_REFLOG_DELETING_DIR
 from edkrepo.config.tool_config import CI_INDEX_FILE_NAME
-from edkrepo.common.workspace_maintenance.manifest_repos_maintenance import list_available_manifest_repos
+from edkrepo.common.workspace_maintenance.manifest_repo_list import list_available_manifest_repos
 from edkrepo.config.config_factory import GlobalConfig, GlobalUserConfig
 from edkrepo_manifest_parser.edk_manifest import CiIndexXml, ManifestXml
 
