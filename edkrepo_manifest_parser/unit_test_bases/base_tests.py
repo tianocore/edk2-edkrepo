@@ -854,6 +854,18 @@ class BaseTestCiIndexXml:
 
         assert ci._projects == {PROJECT1_NAME: proj_a, PROJECT2_NAME: proj_b}
 
+    def test_init_duplicate_project_name_raises_value_error(self, mock_project_cls, mock_et):
+        """When two Project elements share a name, CiIndexXml must raise ValueError instead of silently overwriting."""
+        manifest_mod = importlib.import_module(self.__class__.manifest_module)
+        mock_elem_a, mock_elem_b = MagicMock(), MagicMock()
+        mock_et.return_value.iter.return_value = [mock_elem_a, mock_elem_b]
+        proj_a = self._make_mock_project(PROJECT1_NAME, False)
+        proj_dup = self._make_mock_project(PROJECT1_NAME, False)
+        mock_project_cls.side_effect = [proj_a, proj_dup]
+
+        with pytest.raises(ValueError, match='Duplicate project name found: ' + PROJECT1_NAME):
+            manifest_mod.CiIndexXml(CI_INDEX_PATH)
+
     def test_get_project_xml_returns_path_when_project_found(self, ci_instance):
         """When the requested project exists in _projects, get_project_xml must return its xmlPath."""
         ci_instance._projects = {
