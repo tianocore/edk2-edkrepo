@@ -47,6 +47,7 @@ NO_ASSOCIATED_REMOTE = 'There are no remotes associated with the ClientGitHook e
 NO_REMOTE_EXISTS_WITH_NAME = 'There are no remotes with the name: {} listed in the manifest file.'
 PIN_COMBO_ERROR = "Pin \"{}\" Pin did not have a single <Combination> tag."
 DUPLICATE_TAG_ERROR = "Duplicate <{}> tag not allowed: '{}' (Note: check <include>'s"
+DUPLICATE_PROJECT_ERROR = "Duplicate project name found: {}"
 COMBO_INVALIDINPUT_ERROR = "Invalid input: {} not found in 'combinations' property"
 COMBO_UNKNOWN_ERROR = "Could not find a Combination named '{}' in '{}'"
 ATTRIBUTE_MISSING_ERROR = "Missing required attribute. Must specify either 'branch' or 'commit' for each <Source>."
@@ -164,7 +165,8 @@ class CiIndexXml(BaseXmlHelper):
         self._projects = {}
         for element in self._tree.iter(tag='Project'):
             proj = self._make_project(element)
-            # Todo: add check for unique
+            if proj.name in self._projects:
+                raise ValueError(DUPLICATE_PROJECT_ERROR.format(proj.name))
             self._projects[proj.name] = proj
 
     @property
